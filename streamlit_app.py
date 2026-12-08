@@ -1,4 +1,9 @@
+import base64
+import io
+from pathlib import Path
+
 import streamlit as st
+import streamlit.components.v1 as components
 from PIL import Image
 from ultralytics import YOLO
 
@@ -14,6 +19,10 @@ def load_model():
 
 
 model = load_model()
+
+# 「写真を選ぶ」「カメラで撮る」の2つのボタン（coin_picker フォルダの index.html で作ってる）
+coin_picker = components.declare_component(
+    'coin_picker', path=str(Path(__file__).parent / 'coin_picker'))
 
 # ===== ここからデザイン（CSS）=====
 st.markdown("""
@@ -184,20 +193,16 @@ button[kind="secondary"], [data-testid="stBaseButton-secondary"] {
 
 
 # ===== 画面の切り替え =====
-# mode: 'top'（最初の画面）/ 'upload'（写真を選ぶ）/ 'camera'（カメラで撮る）
-if 'mode' not in st.session_state:
-    st.session_state['mode'] = 'top'
-# round: 写真の欄をリセットするための番号
+# photo: 選ばれた写真（まだなら None）
+if 'photo' not in st.session_state:
+    st.session_state['photo'] = None
+# round: ボタンをリセットするための番号
 if 'round' not in st.session_state:
     st.session_state['round'] = 0
 
 
-def go(mode):
-    st.session_state['mode'] = mode
-
-
 def reset():
-    st.session_state['mode'] = 'top'
+    st.session_state['photo'] = None
     st.session_state['round'] += 1
 
 
@@ -212,66 +217,48 @@ st.markdown(f'<div class="app-title">{LOGO}<span>小銭の自動計算</span></d
 
 
 # ----- ① 最初の画面 -----
-if st.session_state['mode'] == 'top':
+if st.session_state['photo'] is None:
     st.markdown('<p class="app-sub">小銭の写真から、合計金額を出すよ</p>', unsafe_allow_html=True)
     st.markdown("""
 <div class="howto">
 <div class="howto-title">HOW TO USE</div>
 <div class="step"><div class="step-num">1</div>下のボタンを選ぶ</div>
-<div class="step"><div class="step-num">2</div>小銭の写真を入れる</div>
+<div class="step"><div class="step-num">2</div>小銭の写真を選ぶ・撮る</div>
 <div class="step"><div class="step-num">3</div>合計金額が出る</div>
 </div>
 """, unsafe_allow_html=True)
-    col1, col2 = st.columns(2)
-    with col1:
-        st.button('写真を選ぶ', icon=':material/photo_library:',
-                  on_click=go, args=('upload',), type='primary')
-    with col2:
-        st.button('カメラで撮る', icon=':material/photo_camera:',
-                  on_click=go, args=('camera',), type='primary')
+
+    data = coin_picker(key=f"pick_{st.session_state['round']}", default=None)
+    st.caption('硬貨が重ならないように並べると、よく数えられるよ')
+
+    if data:  # 写真が届いたら、結果の画面へ
+        st.session_state['photo'] = data
+        st.rerun()
 
 
-# ----- ② 写真を選ぶ / カメラで撮る -----
+# ----- ② 結果 -----
 else:
-    st.button('もどる', icon=':material/arrow_back:', on_click=reset, type='secondary')
+    raw = base64.b64decode(st.session_state['photo'].split(',', 1)[1])
+    img = Image.open(io.BytesIO(raw)).convert('RGB')
+    r = model.predict(img, conf=CONF)[0]
 
-    key = st.session_state['round']
-    if st.session_state['mode'] == 'upload':
-        file = st.file_uploader('写真を選んでね', type=['jpg', 'jpeg', 'png'], key=f'up_{key}')
+    counts = {k: 0 for k in VALUES}
+    for c in r.boxes.cls.tolist():
+        counts[model.names[int(c)]] += 1
+    total = sum(VALUES[k] * n for k, n in counts.items())
+
+    st.image(r.plot()[:, :, ::-1], caption='判定結果')
+    st.metric('合計金額', f'{total:,}円')
+
+    found = {k.replace('yen', '円'): n for k, n in counts.items() if n > 0}
+    if found:
+        cards = ''.join(
+            f'<div class="coin-card"><div class="coin-name">{name}</div>'
+            f'<div class="coin-num">{n}枚</div></div>'
+            for name, n in found.items()
+        )
+        st.markdown(f'<div class="coin-grid">{cards}</div>', unsafe_allow_html=True)
     else:
-        # スマホ：アップロード欄をタップ →「写真を撮る」で、スマホのカメラ（外カメ）が開く
-        file = st.file_uploader('下の「Upload」→「写真を撮る」を選んでね',
-                                type=['jpg', 'jpeg', 'png'], key=f'cam_{key}')
-        # PC用：パソコンのカメラで撮りたいとき
-        with st.expander('パソコンのカメラで撮る'):
-            pc_photo = st.camera_input('撮影', key=f'pc_{key}', label_visibility='collapsed')
-        file = file or pc_photo
+        st.warning('硬貨が見つからなかったよ')
 
-    if not file:
-        st.caption('硬貨が重ならないように並べると、よく数えられるよ')
-
-    # ----- ③ 結果 -----
-    else:
-        img = Image.open(file).convert('RGB')
-        r = model.predict(img, conf=CONF)[0]
-
-        counts = {k: 0 for k in VALUES}
-        for c in r.boxes.cls.tolist():
-            counts[model.names[int(c)]] += 1
-        total = sum(VALUES[k] * n for k, n in counts.items())
-
-        st.image(r.plot()[:, :, ::-1], caption='判定結果')
-        st.metric('合計金額', f'{total:,}円')
-
-        found = {k.replace('yen', '円'): n for k, n in counts.items() if n > 0}
-        if found:
-            cards = ''.join(
-                f'<div class="coin-card"><div class="coin-name">{name}</div>'
-                f'<div class="coin-num">{n}枚</div></div>'
-                for name, n in found.items()
-            )
-            st.markdown(f'<div class="coin-grid">{cards}</div>', unsafe_allow_html=True)
-        else:
-            st.warning('硬貨が見つからなかったよ')
-
-        st.button('もう一度判定する', icon=':material/refresh:', on_click=reset, type='primary')
+    st.button('もう一度判定する', icon=':material/refresh:', on_click=reset, type='primary')
