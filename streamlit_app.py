@@ -35,13 +35,29 @@ h1, h2, h3, p, label, button, .app-title,
 }
 
 /* タイトル：画面の横幅に合わせて文字サイズが変わる＆改行しない */
-.app-title {
+.app-label {
     text-align: center;
+    font-size: 12px;
+    letter-spacing: 0.35em;
+    color: #FF8FB1;
+    font-weight: 700;
+    margin-top: 0.5rem;
+}
+.app-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35em;
     color: #FF6F9C;
     font-weight: 800;
-    font-size: clamp(20px, 7.5vw, 44px);
+    font-size: clamp(20px, 7.5vw, 40px);
     white-space: nowrap;
-    margin: 0.5rem 0 0.2rem;
+    margin: 0.1rem 0 0.2rem;
+}
+.app-title svg {
+    width: 1.1em;
+    height: 1.1em;
+    flex-shrink: 0;
 }
 .app-sub {
     text-align: center;
@@ -52,9 +68,46 @@ h1, h2, h3, p, label, button, .app-title,
 .howto {
     background: white;
     border-radius: 20px;
-    padding: 14px 20px;
+    padding: 16px 20px;
     margin-bottom: 1.2rem;
-    line-height: 1.9;
+}
+.howto-title {
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    color: #FF8FB1;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+.step {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 6px 0;
+    color: #5A4A52;
+}
+.step-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #FF8FB1;
+    color: white;
+    font-size: 13px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+/* ボタンを横に並べたとき、スマホでも縦に崩れないようにする */
+[data-testid="stHorizontalBlock"] {
+    flex-wrap: nowrap !important;
+    gap: 10px !important;
+}
+[data-testid="stColumn"], [data-testid="column"] {
+    min-width: 0 !important;
+    flex: 1 1 0 !important;
+    width: auto !important;
 }
 
 /* ボタン共通：横幅いっぱい・丸 */
@@ -149,36 +202,53 @@ def reset():
 
 
 # ----- タイトル（どの画面でも表示）-----
-st.markdown('<div class="app-title">🪙 小銭の自動計算 🐷</div>', unsafe_allow_html=True)
+LOGO = '''<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+<circle cx="19" cy="28" r="14" fill="#FFE3EC" stroke="#FF6F9C" stroke-width="3"/>
+<circle cx="30" cy="19" r="14" fill="#FFFFFF" stroke="#FF6F9C" stroke-width="3"/>
+<text x="30" y="25" text-anchor="middle" font-size="17" font-weight="800" fill="#FF6F9C">¥</text>
+</svg>'''
+st.markdown('<div class="app-label">COIN COUNTER</div>', unsafe_allow_html=True)
+st.markdown(f'<div class="app-title">{LOGO}<span>小銭の自動計算</span></div>', unsafe_allow_html=True)
 
 
 # ----- ① 最初の画面 -----
 if st.session_state['mode'] == 'top':
-    st.markdown('<p class="app-sub">小銭の写真から、合計金額を出すよ ✨</p>', unsafe_allow_html=True)
+    st.markdown('<p class="app-sub">小銭の写真から、合計金額を出すよ</p>', unsafe_allow_html=True)
     st.markdown("""
 <div class="howto">
-<b>使い方</b><br>
-1. 下のボタンを選ぶ<br>
-2. 小銭の写真を入れる<br>
-3. 合計金額が出る 💰
+<div class="howto-title">HOW TO USE</div>
+<div class="step"><div class="step-num">1</div>下のボタンを選ぶ</div>
+<div class="step"><div class="step-num">2</div>小銭の写真を入れる</div>
+<div class="step"><div class="step-num">3</div>合計金額が出る</div>
 </div>
 """, unsafe_allow_html=True)
-    st.button('📁 写真を選ぶ', on_click=go, args=('upload',), type='primary')
-    st.button('📷 カメラで撮る', on_click=go, args=('camera',), type='secondary')
+    col1, col2 = st.columns(2)
+    with col1:
+        st.button('写真を選ぶ', icon=':material/photo_library:',
+                  on_click=go, args=('upload',), type='primary')
+    with col2:
+        st.button('カメラで撮る', icon=':material/photo_camera:',
+                  on_click=go, args=('camera',), type='primary')
 
 
 # ----- ② 写真を選ぶ / カメラで撮る -----
 else:
-    st.button('← もどる', on_click=reset, type='secondary')
+    st.button('もどる', icon=':material/arrow_back:', on_click=reset, type='secondary')
 
     key = st.session_state['round']
     if st.session_state['mode'] == 'upload':
         file = st.file_uploader('写真を選んでね', type=['jpg', 'jpeg', 'png'], key=f'up_{key}')
     else:
-        file = st.camera_input('小銭を撮影してね', key=f'cam_{key}')
+        # スマホ：アップロード欄をタップ →「写真を撮る」で、スマホのカメラ（外カメ）が開く
+        file = st.file_uploader('下の「Upload」→「写真を撮る」を選んでね',
+                                type=['jpg', 'jpeg', 'png'], key=f'cam_{key}')
+        # PC用：パソコンのカメラで撮りたいとき
+        with st.expander('パソコンのカメラで撮る'):
+            pc_photo = st.camera_input('撮影', key=f'pc_{key}', label_visibility='collapsed')
+        file = file or pc_photo
 
     if not file:
-        st.caption('💡 硬貨が重ならないように並べると、よく数えられるよ')
+        st.caption('硬貨が重ならないように並べると、よく数えられるよ')
 
     # ----- ③ 結果 -----
     else:
@@ -191,7 +261,7 @@ else:
         total = sum(VALUES[k] * n for k, n in counts.items())
 
         st.image(r.plot()[:, :, ::-1], caption='判定結果')
-        st.metric('💰 合計金額', f'{total:,}円')
+        st.metric('合計金額', f'{total:,}円')
 
         found = {k.replace('yen', '円'): n for k, n in counts.items() if n > 0}
         if found:
@@ -202,6 +272,6 @@ else:
             )
             st.markdown(f'<div class="coin-grid">{cards}</div>', unsafe_allow_html=True)
         else:
-            st.warning('硬貨が見つからなかったよ…🥲')
+            st.warning('硬貨が見つからなかったよ')
 
-        st.button('🔄 もう一度判定する', on_click=reset, type='primary')
+        st.button('もう一度判定する', icon=':material/refresh:', on_click=reset, type='primary')
