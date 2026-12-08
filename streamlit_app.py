@@ -25,6 +25,37 @@ h1, h2, h3, p, label, button,
     font-family: 'M PLUS Rounded 1c', sans-serif !important;
 }
 
+/* 画面全体の背景 */
+.stApp {
+    background-color: #FFF6F9;
+}
+p, label {
+    color: #5A4A52;
+}
+
+/* ボタン */
+.stButton > button {
+    background-color: #FF8FB1 !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 999px !important;
+    font-weight: 700;
+}
+.stButton > button:hover {
+    background-color: #FF6F9C !important;
+}
+
+/* タブの下線 */
+[data-baseweb="tab-highlight"] {
+    background-color: #FF8FB1 !important;
+}
+
+/* 写真を入れる欄 */
+[data-testid="stFileUploaderDropzone"] {
+    background-color: #FFE3EC;
+    border-radius: 20px;
+}
+
 /* タイトル */
 h1 {
     text-align: center;
