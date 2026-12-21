@@ -7,6 +7,19 @@ import streamlit.components.v1 as components
 from PIL import Image
 from ultralytics import YOLO
 
+import numpy as np
+from PIL import Image
+
+def fix_color(img):
+    img = img.convert('RGB')
+    a = np.asarray(img).astype(np.float32)
+    mean = a.reshape(-1, 3).mean(axis=0)
+    cast = mean.max() / mean.min()
+    if 1.2 <= cast <= 1.6:
+        a *= mean.mean() / mean
+        return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    return img
+
 st.set_page_config(page_title="小銭の自動計算", page_icon="🪙")
 
 VALUES = {'1yen': 1, '5yen': 5, '10yen': 10, '50yen': 50, '100yen': 100, '500yen': 500}
@@ -240,7 +253,7 @@ if st.session_state['photo'] is None:
 else:
     raw = base64.b64decode(st.session_state['photo'].split(',', 1)[1])
     img = Image.open(io.BytesIO(raw)).convert('RGB')
-    r = model.predict(img, conf=CONF)[0]
+    r = model.predict(fix_color(img), conf=0.7, imgsz=960)
 
     counts = {k: 0 for k in VALUES}
     for c in r.boxes.cls.tolist():
