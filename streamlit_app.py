@@ -253,7 +253,7 @@ if st.session_state['photo'] is None:
 else:
     raw = base64.b64decode(st.session_state['photo'].split(',', 1)[1])
     img = Image.open(io.BytesIO(raw)).convert('RGB')
-    r = model.predict(fix_color(img), conf=0.7, imgsz=960)
+    r = model.predict(fix_color(img), conf=0.7, imgsz=960)[0]
 
     counts = {k: 0 for k in VALUES}
     for c in r.boxes.cls.tolist():
