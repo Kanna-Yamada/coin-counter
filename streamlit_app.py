@@ -201,6 +201,18 @@ button[kind="secondary"], [data-testid="stBaseButton-secondary"] {
     border-radius: 20px;
 }
 </style>
+
+/* 合計金額の数字：内側の要素にもフォントを効かせる */
+[data-testid="stMetricValue"],
+[data-testid="stMetricValue"] * {
+    font-family: 'M PLUS Rounded 1c', sans-serif !important;
+    font-weight: 800 !important;
+    color: #FF6F9C !important;
+}
+[data-testid="stMetricLabel"] * {
+    font-family: 'M PLUS Rounded 1c', sans-serif !important;
+}
+
 """, unsafe_allow_html=True)
 # ===== デザインここまで =====
 
